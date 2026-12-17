@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台語句型拼拼樂：(誰)的(名詞)，(ABAB形容詞)，親像(事件)。</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: #fdfbf4;
+      background-image: radial-gradient(#e8e2d0 1.3px, transparent 1.3px);
+      background-size: 24px 24px;
+    }
+
+    /* 卡片與按鈕立體陰影 */
+    .card-shadow {
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.06), 0 10px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15) !important;
+    }
+
+    /* 拖曳狀態樣式 */
+    .word-chip {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .word-chip:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+    .word-chip.dragging {
+      opacity: 0.45;
+      transform: scale(0.95);
+    }
+
+    /* 拖放槽高亮 */
+    .drop-slot {
+      transition: all 0.2s ease;
+    }
+    .drop-slot.drag-over {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.45);
+    }
+
+    /* 填入彈跳動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0.6; }
+      60% { transform: scale(1.05); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 慶祝彩帶動畫 */
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -10px;
+      width: 10px;
+      height: 16px;
+      border-radius: 3px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall 2.2s ease-out forwards;
+    }
+
+    /* 檢核表打勾樣式 */
+    .check-item input:checked + .check-box {
+      background-color: #10b981;
+      border-color: #059669;
+      color: #ffffff;
+    }
+    .check-item input:checked ~ .check-label {
+      color: #065f46;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 antialiased py-6 px-3 sm:py-8 sm:px-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- 標題與台羅／華語提示開關 -->
+    <header class="text-center space-y-3">
+      <div class="inline-flex items-center gap-2 bg-amber-100 text-amber-800 border border-amber-300 px-4 py-1.5 rounded-full text-sm font-bold shadow-sm">
+        <span>🎤 台語課堂分享・口說任務版</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-black text-slate-800 tracking-tight leading-snug">
+        台語句型拼拼樂：<br class="sm:hidden" />
+        <span class="text-amber-600">(誰)</span>的<span class="text-sky-600">(名詞)</span>，<span class="text-emerald-600">(ABAB形容詞)</span>，親像<span class="text-orange-500">(事件)</span>。
+      </h1>
+      <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto font-medium">
+        自由拖拉（或直接點選）下方 1～4 欄的詞卡，拼出你覺得最合理或最好笑的台語句子，完成後大聲唸給老師與同學聽吧！
+      </p>
+
+      <!-- 顯示/隱藏拼音與華語提示開關 -->
+      <div class="pt-1 flex justify-center">
+        <button
+          type="button"
+          id="toggleHintBtn"
+          class="btn-3d inline-flex items-center gap-2 bg-white border-2 border-slate-200 hover:border-amber-300 text-slate-700 font-bold text-sm px-4 py-2 rounded-full shadow-[0_3px_0_#cbd5e1] cursor-pointer"
+        >
+          <span id="toggleHintIcon">👁️</span>
+          <span id="toggleHintText">台羅拼音／華語提示：開</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 上方：句子拼貼區 -->
+    <section id="boardSection" class="bg-white rounded-3xl p-4 sm:p-7 border-2 border-amber-200 card-shadow relative overflow-hidden">
+      <div class="absolute -top-6 -right-6 w-24 h-24 bg-amber-100 rounded-full opacity-50 pointer-events-none"></div>
+      <div class="absolute -bottom-8 -left-8 w-28 h-28 bg-sky-100 rounded-full opacity-50 pointer-events-none"></div>
+
+      <div class="relative z-10 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-black text-slate-700 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-white text-sm font-black shadow-sm">★</span>
+            句子拼貼區（點槽位內的詞卡可退回）
+          </h2>
+          <span id="savedCountBadge" class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
+            我的展示句：0 句
+          </span>
+        </div>
+
+        <!-- 四色拖放槽 -->
+        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-lg sm:text-2xl font-bold py-2">
+          <!-- 槽位 1：誰 -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-extrabold text-amber-700 mb-1">1. 誰</span>
+            <div
+              id="slot-who"
+              data-category="who"
+              class="drop-slot min-w-[100px] sm:min-w-[125px] min-h-[64px] sm:min-h-[76px] px-3 py-2 rounded-2xl bg-amber-50 border-2 border-dashed border-amber-400 text-amber-400 flex flex-col items-center justify-center text-center cursor-pointer"
+            >
+              <span class="text-xs sm:text-sm font-bold">拖曳或點選</span>
+            </div>
+          </div>
+
+          <span class="text-slate-600 font-black mt-5">的</span>
+
+          <!-- 槽位 2：名詞 -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-extrabold text-sky-700 mb-1">2. 名詞</span>
+            <div
+              id="slot-noun"
+              data-category="noun"
+              class="drop-slot min-w-[105px] sm:min-w-[130px] min-h-[64px] sm:min-h-[76px] px-3 py-2 rounded-2xl bg-sky-50 border-2 border-dashed border-sky-400 text-sky-400 flex flex-col items-center justify-center text-center cursor-pointer"
+            >
+              <span class="text-xs sm:text-sm font-bold">拖曳或點選</span>
+            </div>
+          </div>
+
+          <span class="text-slate-600 font-black mt-5">，</span>
+
+          <!-- 槽位 3：ABAB形容詞 -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-extrabold text-emerald-700 mb-1">3. ABAB形容詞</span>
+            <div
+              id="slot-adj"
+              data-category="adj"
+              class="drop-slot min-w-[130px] sm:min-w-[160px] min-h-[64px] sm:min-h-[76px] px-3 py-2 rounded-2xl bg-emerald-50 border-2 border-dashed border-emerald-400 text-emerald-400 flex flex-col items-center justify-center text-center cursor-pointer"
+            >
+              <span class="text-xs sm:text-sm font-bold">拖曳或點選</span>
+            </div>
+          </div>
+
+          <span class="text-slate-600 font-black mt-5">，親像</span>
+
+          <!-- 槽位 4：事件 -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-extrabold text-orange-700 mb-1">4. 事件</span>
+            <div
+              id="slot-event"
+              data-category="event"
+              class="drop-slot min-w-[140px] sm:min-w-[185px] min-h-[64px] sm:min-h-[76px] px-3 py-2 rounded-2xl bg-orange-50 border-2 border-dashed border-orange-400 text-orange-400 flex flex-col items-center justify-center text-center cursor-pointer"
+            >
+              <span class="text-xs sm:text-sm font-bold">拖曳或點選</span>
+            </div>
+          </div>
+
+          <span class="text-slate-600 font-black mt-5">。</span>
+        </div>
+
+        <!-- 操作按鈕列（移除檢查答案與唸出來，改為展示成果與再拼一句） -->
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            id="finishBtn"
+            class="btn-3d inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base px-6 py-3 rounded-2xl shadow-[0_4px_0_#059669] cursor-pointer"
+          >
+            <span>✨</span>
+            <span>完成造句／展示成果</span>
+          </button>
+
+          <button
+            type="button"
+            id="anotherBtn"
+            class="btn-3d inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-base px-5 py-3 rounded-2xl border-2 border-slate-200 shadow-[0_4px_0_#cbd5e1] cursor-pointer"
+          >
+            <span>🔄</span>
+            <span>再拼一句</span>
+          </button>
+
+          <button
+            type="button"
+            id="shuffleBtn"
+            class="btn-3d inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-600 text-white font-bold text-base px-5 py-3 rounded-2xl shadow-[0_4px_0_#0284c7] cursor-pointer"
+          >
+            <span>🔀</span>
+            <span>洗牌</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 成果展示卡與口說任務自我檢核表（完成造句後顯現） -->
+    <section id="showcaseSection" class="hidden space-y-5 animate-pop">
+      <!-- 學生資訊填寫列（方便截圖繳交） -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-slate-200 card-shadow">
+        <p class="text-xs sm:text-sm font-bold text-slate-500 mb-3 flex items-center gap-1.5">
+          <span>📸</span>
+          <span>截圖小幫手：填好班級、座號與姓名，連同下方展示卡一起截圖繳交更清楚！</span>
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-extrabold text-slate-600">班級</span>
+            <input
+              type="text"
+              id="studentClass"
+              placeholder="例如：8年2班"
+              class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-amber-400 focus:outline-none text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white transition-colors"
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-extrabold text-slate-600">座號</span>
+            <input
+              type="text"
+              id="studentSeat"
+              placeholder="例如：15"
+              class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-amber-400 focus:outline-none text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white transition-colors"
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-extrabold text-slate-600">姓名</span>
+            <input
+              type="text"
+              id="studentName"
+              placeholder="請輸入姓名"
+              class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-amber-400 focus:outline-none text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white transition-colors"
+            />
+          </label>
+        </div>
+      </div>
+
+      <!-- 適合截圖的展示成果卡片 -->
+      <div id="screenshotCard" class="bg-gradient-to-br from-amber-50 via-white to-sky-50 rounded-3xl p-6 sm:p-8 border-4 border-amber-300 card-shadow space-y-5 relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-amber-200 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🎉</span>
+            <span class="font-black text-amber-800 text-base sm:text-lg">我的台語創意造句</span>
+          </div>
+          <div id="cardStudentInfo" class="text-xs sm:text-sm font-bold text-slate-600 bg-white/80 px-3 py-1 rounded-full border border-amber-200">
+            班級／座號／姓名
+          </div>
+        </div>
+
+        <!-- 句子大字展示 -->
+        <div id="showcaseSentence" class="text-center py-3 space-y-3">
+          <!-- 由 JS 動態填入 -->
+        </div>
+
+        <!-- 卡片內底部標籤 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-dashed border-amber-200 text-xs font-bold text-slate-500">
+          <span>句型：(誰)的(名詞)，(ABAB形容詞)，親像(事件)。</span>
+          <span class="text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full">✋ 準備舉手唸給老師與同學聽</span>
+        </div>
+      </div>
+
+      <!-- 口說任務自我檢核表 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-emerald-200 card-shadow space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base sm:text-lg font-black text-emerald-900 flex items-center gap-2">
+            <span>📋</span>
+            <span>口說任務自我檢核表</span>
+          </h3>
+          <span id="checklistStatus" class="text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+            已勾選 0 / 3 項
+          </span>
+        </div>
+
+        <div class="space-y-2.5">
+          <label class="check-item flex items-start gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border-2 border-transparent hover:border-emerald-200 cursor-pointer transition-colors">
+            <input type="checkbox" class="sr-only checklist-input" />
+            <span class="check-box mt-0.5 w-6 h-6 rounded-lg border-2 border-slate-300 bg-white flex items-center justify-center text-sm font-black shrink-0 transition-colors">✓</span>
+            <span class="check-label text-sm sm:text-base text-slate-700 leading-snug">
+              <strong>結構完整</strong>（有拼出 1.誰 + 2.名詞 + 3.ABAB形容詞 + 4.事件）
+            </span>
+          </label>
+
+          <label class="check-item flex items-start gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border-2 border-transparent hover:border-emerald-200 cursor-pointer transition-colors">
+            <input type="checkbox" class="sr-only checklist-input" />
+            <span class="check-box mt-0.5 w-6 h-6 rounded-lg border-2 border-slate-300 bg-white flex items-center justify-center text-sm font-black shrink-0 transition-colors">✓</span>
+            <span class="check-label text-sm sm:text-base text-slate-700 leading-snug">
+              <strong>唸得順、語氣有感情</strong>（自己用台語大聲唸出來）
+            </span>
+          </label>
+
+          <label class="check-item flex items-start gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border-2 border-transparent hover:border-emerald-200 cursor-pointer transition-colors">
+            <input type="checkbox" class="sr-only checklist-input" />
+            <span class="check-box mt-0.5 w-6 h-6 rounded-lg border-2 border-slate-300 bg-white flex items-center justify-center text-sm font-black shrink-0 transition-colors">✓</span>
+            <span class="check-label text-sm sm:text-base text-slate-700 leading-snug">
+              <strong>邏輯合理或有創意</strong>（讓人會心一笑或覺得很貼切）
+            </span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            id="saveAndAnotherBtn"
+            class="btn-3d inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm sm:text-base px-5 py-2.5 rounded-2xl shadow-[0_4px_0_#0284c7] cursor-pointer"
+          >
+            <span>💾</span>
+            <span>收入「我的展示句」並再拼一句</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 下方：打散的 1~4 類別詞彙池 -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-base sm:text-lg font-black text-slate-700">
+          詞彙寶庫（四個例句已打散並隨機排列）
+        </h2>
+        <span class="text-xs font-bold text-slate-500 hidden sm:inline">提示：滑鼠拖曳或直接點擊詞卡！</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 欄位 1：誰（暖黃色） -->
+        <div class="bg-amber-50/90 border-2 border-amber-200 rounded-3xl p-4 card-shadow space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-amber-400 text-white font-black text-sm flex items-center justify-center shadow-sm">1</span>
+            <h3 class="font-black text-amber-900 text-base">誰</h3>
+          </div>
+          <div id="pool-who" class="flex flex-col gap-2.5 min-h-[180px]"></div>
+        </div>
+
+        <!-- 欄位 2：名詞（天藍色） -->
+        <div class="bg-sky-50/90 border-2 border-sky-200 rounded-3xl p-4 card-shadow space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-sky-400 text-white font-black text-sm flex items-center justify-center shadow-sm">2</span>
+            <h3 class="font-black text-sky-900 text-base">名詞</h3>
+          </div>
+          <div id="pool-noun" class="flex flex-col gap-2.5 min-h-[180px]"></div>
+        </div>
+
+        <!-- 欄位 3：ABAB形容詞（嫩綠色） -->
+        <div class="bg-emerald-50/90 border-2 border-emerald-200 rounded-3xl p-4 card-shadow space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-emerald-400 text-white font-black text-sm flex items-center justify-center shadow-sm">3</span>
+            <h3 class="font-black text-emerald-900 text-base">ABAB形容詞</h3>
+          </div>
+          <div id="pool-adj" class="flex flex-col gap-2.5 min-h-[180px]"></div>
+        </div>
+
+        <!-- 欄位 4：事件（粉橘色） -->
+        <div class="bg-orange-50/90 border-2 border-orange-200 rounded-3xl p-4 card-shadow space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-orange-400 text-white font-black text-sm flex items-center justify-center shadow-sm">4</span>
+            <h3 class="font-black text-orange-900 text-base">事件</h3>
+          </div>
+          <div id="pool-event" class="flex flex-col gap-2.5 min-h-[180px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 我的展示句清單（可比較 1~2 句或多句） -->
+    <section class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 card-shadow space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-black text-slate-700 flex items-center gap-2">
+          <span>🏆</span>
+          <span>我的展示句清單</span>
+        </h2>
+        <button
+          type="button"
+          id="clearSavedBtn"
+          class="text-xs font-bold text-slate-500 hover:text-rose-500 underline cursor-pointer"
+        >
+          清空清單
+        </button>
+      </div>
+
+      <div id="savedList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- 動態產生展示句 -->
+      </div>
+    </section>
+
+    <footer class="text-center text-xs sm:text-sm text-slate-500 pb-4">
+      <p>課堂小提示：沒有標準答案！只要拼出 4 個結構、自己唸得順又有趣，就是超棒的台語句子喔！</p>
+    </footer>
+  </div>
+
+  <!-- 輕量提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm font-bold px-5 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 text-center max-w-[90vw]">
+    提示訊息
+  </div>
+
+  <script>
+    // 四大類詞彙資料（包含台羅拼音與華語提示）
+    const rawPoolData = {
+      who: [
+        { id: "who-1", text: "阿兄", tailo: "a-hiann", zh: "哥哥" },
+        { id: "who-2", text: "小妹", tailo: "sió-muē", zh: "妹妹" },
+        { id: "who-3", text: "阿公", tailo: "a-kong", zh: "爺爺／外公" },
+        { id: "who-4", text: "阿媽", tailo: "a-má", zh: "奶奶／外婆" }
+      ],
+      noun: [
+        { id: "noun-1", text: "目睭", tailo: "ba̍k-tsiu", zh: "眼睛" },
+        { id: "noun-2", text: "面模仔", tailo: "bīn-bôo-á", zh: "臉龐／臉蛋" },
+        { id: "noun-3", text: "雙手", tailo: "siang-tshiú", zh: "雙手" },
+        { id: "noun-4", text: "身材", tailo: "sin-tsâi", zh: "身材" }
+      ],
+      adj: [
+        { id: "adj-1", text: "滑溜滑溜", tailo: "ku̍t-liu-ku̍t-liu", zh: "滑溜、靈活" },
+        { id: "adj-2", text: "膨皮膨皮", tailo: "phòng-phuê-phòng-phuê", zh: "圓潤有彈性" },
+        { id: "adj-3", text: "粗皮粗皮", tailo: "tshoo-phuê-tshoo-phuê", zh: "粗糙、皮膚厚" },
+        { id: "adj-4", text: "肥軟肥軟", tailo: "puî-nńg-puî-nńg", zh: "胖軟、Q彈" }
+      ],
+      event: [
+        { id: "event-1", text: "猴山仔仝款", tailo: "kâu-san-á kāng-khuán", zh: "像猴子一樣" },
+        { id: "event-2", text: "大粒肉包仝款", tailo: "tuā-lia̍p bah-pau kāng-khuán", zh: "像大肉包一樣" },
+        { id: "event-3", text: "菜瓜布仝款", tailo: "tshài-kue-pòo kāng-khuán", zh: "像菜瓜布一樣" },
+        { id: "event-4", text: "有包餡的麻糍仝款", tailo: "ū pau-ānn ê muâ-tsî kāng-khuán", zh: "像包餡麻糬一樣" }
+      ]
+    };
+
+    const categories = ["who", "noun", "adj", "event"];
+
+    const categoryStyles = {
+      who: {
+        chip: "bg-amber-100 border-amber-300 text-amber-900 shadow-[0_3px_0_#fcd34d]",
+        slotFilled: "bg-amber-200 border-amber-400 text-amber-950 border-solid shadow-[0_3px_0_#f59e0b]",
+        slotEmpty: "bg-amber-50 border-amber-400 text-amber-400 border-dashed"
+      },
+      noun: {
+        chip: "bg-sky-100 border-sky-300 text-sky-900 shadow-[0_3px_0_#7dd3fc]",
+        slotFilled: "bg-sky-200 border-sky-400 text-sky-950 border-solid shadow-[0_3px_0_#0ea5e9]",
+        slotEmpty: "bg-sky-50 border-sky-400 text-sky-400 border-dashed"
+      },
+      adj: {
+        chip: "bg-emerald-100 border-emerald-300 text-emerald-900 shadow-[0_3px_0_#6ee7b7]",
+        slotFilled: "bg-emerald-200 border-emerald-400 text-emerald-950 border-solid shadow-[0_3px_0_#10b981]",
+        slotEmpty: "bg-emerald-50 border-emerald-400 text-emerald-400 border-dashed"
+      },
+      event: {
+        chip: "bg-orange-100 border-orange-300 text-orange-900 shadow-[0_3px_0_#fdba74]",
+        slotFilled: "bg-orange-200 border-orange-400 text-orange-950 border-solid shadow-[0_3px_0_#f97316]",
+        slotEmpty: "bg-orange-50 border-orange-400 text-orange-400 border-dashed"
+      }
+    };
+
+    // 狀態管理
+    let showHints = true;
+    let poolData = { who: [], noun: [], adj: [], event: [] };
+    let currentSlots = { who: null, noun: null, adj: null, event: null };
+    let savedSentences = [];
+    let draggedItem = null; // { category, itemId }
+
+    // 陣列洗牌
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 初始化打散詞庫
+    function initPools() {
+      categories.forEach((cat) => {
+        poolData[cat] = shuffleArray(rawPoolData[cat].map((item) => ({ ...item, category: cat })));
+      });
+    }
+
+    // Toast 輕量提示
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0");
+      toast.classList.add("opacity-100");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove("opacity-100");
+        toast.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    // 慶祝彩帶動畫
+    function launchConfetti() {
+      const colors = ["#fbbf24", "#38bdf8", "#34d399", "#fb923c", "#f472b6"];
+      for (let i = 0; i < 32; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.left = Math.random() * 100 + "vw";
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = 1.4 + Math.random() * 1.1 + "s";
+        piece.style.animationDelay = Math.random() * 0.2 + "s";
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 2700);
+      }
+    }
+
+    // 放入槽位
+    function placeItemInSlot(category, itemId) {
+      const item = poolData[category].find((i) => i.id === itemId);
+      if (!item) return;
+
+      currentSlots[category] = item;
+      renderAll();
+
+      const slotEl = document.getElementById(`slot-${category}`);
+      slotEl.classList.remove("animate-pop");
+      void slotEl.offsetWidth;
+      slotEl.classList.add("animate-pop");
+    }
+
+    // 從槽位退回詞卡
+    function removeItemFromSlot(category) {
+      if (!currentSlots[category]) return;
+      currentSlots[category] = null;
+      renderAll();
+    }
+
+    // 更新截圖卡上的學生資訊
+    function updateStudentInfoBadge() {
+      const cls = document.getElementById("studentClass").value.trim();
+      const seat = document.getElementById("studentSeat").value.trim();
+      const name = document.getElementById("studentName").value.trim();
+      const parts = [];
+      if (cls) parts.push(cls);
+      if (seat) parts.push(`${seat}號`);
+      if (name) parts.push(name);
+      document.getElementById("cardStudentInfo").textContent = parts.length > 0 ? parts.join("・") : "班級／座號／姓名";
+    }
+
+    // 渲染上方 4 個槽位
+    function renderSlots() {
+      categories.forEach((cat) => {
+        const slotEl = document.getElementById(`slot-${cat}`);
+        const item = currentSlots[cat];
+        const styles = categoryStyles[cat];
+
+        slotEl.className = `drop-slot min-w-[105px] sm:min-w-[135px] min-h-[64px] sm:min-h-[76px] px-3 py-2 rounded-2xl border-2 flex flex-col items-center justify-center text-center cursor-pointer ${
+          item ? styles.slotFilled : styles.slotEmpty
+        }`;
+
+        if (item) {
+          slotEl.innerHTML = `
+            <span class="text-lg sm:text-xl font-black leading-tight">${item.text}</span>
+            ${showHints ? `<span class="text-[11px] font-semibold opacity-80 mt-0.5">${item.tailo}</span>` : ""}
+          `;
+          slotEl.title = "點一下退回詞庫";
+        } else {
+          slotEl.innerHTML = `<span class="text-xs sm:text-sm font-bold">拖曳或點選</span>`;
+          slotEl.title = "請從下方拉入或點選詞卡";
+        }
+      });
+    }
+
+    // 渲染下方 4 欄詞庫
+    function renderPools() {
+      categories.forEach((cat) => {
+        const poolEl = document.getElementById(`pool-${cat}`);
+        const styles = categoryStyles[cat];
+
+        poolEl.innerHTML = poolData[cat]
+          .map((item) => {
+            const isInSlot = currentSlots[cat] && currentSlots[cat].id === item.id;
+            if (isInSlot) {
+              return `
+                <div class="px-3 py-3 rounded-2xl border-2 border-dashed border-slate-300 bg-white/60 text-slate-400 text-center text-xs sm:text-sm font-bold">
+                  已放在上方槽位
+                </div>
+              `;
+            }
+
+            return `
+              <button
+                type="button"
+                draggable="true"
+                data-category="${cat}"
+                data-id="${item.id}"
+                class="word-chip w-full text-left px-3.5 py-2.5 rounded-2xl border-2 cursor-grab active:cursor-grabbing ${styles.chip}"
+              >
+                <span class="block text-base sm:text-lg font-black leading-snug">${item.text}</span>
+                ${
+                  showHints
+                    ? `<span class="block text-xs font-semibold opacity-80 mt-0.5">${item.tailo}（${item.zh}）</span>`
+                    : ""
+                }
+              </button>
+            `;
+          })
+          .join("");
+
+        // 綁定點擊（手機平板友善）與拖曳事件
+        poolEl.querySelectorAll(".word-chip").forEach((chip) => {
+          const cat = chip.dataset.category;
+          const id = chip.dataset.id;
+
+          chip.addEventListener("click", () => {
+            placeItemInSlot(cat, id);
+          });
+
+          chip.addEventListener("dragstart", (e) => {
+            draggedItem = { category: cat, itemId: id };
+            chip.classList.add("dragging");
+            e.dataTransfer.setData("text/plain", JSON.stringify(draggedItem));
+          });
+
+          chip.addEventListener("dragend", () => {
+            chip.classList.remove("dragging");
+            draggedItem = null;
+          });
+        });
+      });
+    }
+
+    // 渲染我的展示句清單
+    function renderSavedList() {
+      const listEl = document.getElementById("savedList");
+      const badgeEl = document.getElementById("savedCountBadge");
+      badgeEl.textContent = `我的展示句：${savedSentences.length} 句`;
+
+      if (savedSentences.length === 0) {
+        listEl.innerHTML = `
+          <div class="md:col-span-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 text-center text-slate-400 font-bold text-sm sm:text-base">
+            目前還沒有收藏句子，拼好後按下「完成造句／展示成果」或「收入我的展示句」吧！
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = savedSentences
+        .map((s, idx) => {
+          return `
+            <div class="rounded-2xl border-2 border-sky-200 bg-sky-50/70 p-4 flex items-start justify-between gap-2 animate-pop">
+              <div class="flex items-start gap-2.5">
+                <span class="w-7 h-7 rounded-full bg-sky-500 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">${idx + 1}</span>
+                <div>
+                  <p class="font-black text-slate-800 text-sm sm:text-base leading-relaxed">${s.hanzi}</p>
+                  ${showHints ? `<p class="text-xs font-semibold text-sky-700 mt-1">${s.tailo}</p>` : ""}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-remove-index="${idx}"
+                class="remove-saved-btn text-slate-400 hover:text-rose-500 font-bold text-sm px-1.5 cursor-pointer"
+                title="移除這一句"
+              >✕</button>
+            </div>
+          `;
+        })
+        .join("");
+
+      listEl.querySelectorAll(".remove-saved-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.removeIndex);
+          savedSentences.splice(idx, 1);
+          renderSavedList();
+        });
+      });
+    }
+
+    // 渲染全部介面
+    function renderAll() {
+      renderSlots();
+      renderPools();
+      renderSavedList();
+      if (!document.getElementById("showcaseSection").classList.contains("hidden")) {
+        const missing = categories.some((c) => !currentSlots[c]);
+        if (!missing) {
+          renderShowcaseCard();
+        }
+      }
+    }
+
+    // 渲染截圖成果展示卡
+    function renderShowcaseCard() {
+      const w = currentSlots.who;
+      const n = currentSlots.noun;
+      const a = currentSlots.adj;
+      const e = currentSlots.event;
+
+      const hanziLine = `
+        <p class="text-2xl sm:text-3xl md:text-4xl font-black leading-relaxed text-slate-800 tracking-wide">
+          <span class="inline-block bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-xl border-b-4 border-amber-300">${w.text}</span><span class="mx-0.5">的</span><span class="inline-block bg-sky-100 text-sky-900 px-2.5 py-0.5 rounded-xl border-b-4 border-sky-300">${n.text}</span>，
+          <span class="inline-block bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-xl border-b-4 border-emerald-300">${a.text}</span>，親像<span class="inline-block bg-orange-100 text-orange-900 px-2.5 py-0.5 rounded-xl border-b-4 border-orange-300">${e.text}</span>。
+        </p>
+      `;
+
+      const tailoLine = showHints
+        ? `
+          <p class="text-sm sm:text-base font-bold text-slate-600">
+            ${w.tailo} ê ${n.tailo}, ${a.tailo}, tshin-tshiūnn ${e.tailo}.
+          </p>
+          <p class="text-xs sm:text-sm font-medium text-slate-500">
+            （華語大意：${w.zh}的${n.zh}，${a.zh}，好像${e.zh}。）
+          </p>
+        `
+        : "";
+
+      document.getElementById("showcaseSentence").innerHTML = hanziLine + tailoLine;
+      updateStudentInfoBadge();
+    }
+
+    // 儲存目前句子到清單（避免完全重複）
+    function saveCurrentSentenceIfComplete() {
+      const missing = categories.some((c) => !currentSlots[c]);
+      if (missing) return false;
+
+      const hanzi = `${currentSlots.who.text}的${currentSlots.noun.text}，${currentSlots.adj.text}，親像${currentSlots.event.text}。`;
+      const tailo = `${currentSlots.who.tailo} ê ${currentSlots.noun.tailo}, ${currentSlots.adj.tailo}, tshin-tshiūnn ${currentSlots.event.tailo}.`;
+
+      if (!savedSentences.some((s) => s.hanzi === hanzi)) {
+        savedSentences.push({ hanzi, tailo });
+        renderSavedList();
+      }
+      return true;
+    }
+
+    // 重置自我檢核表勾選狀態
+    function resetChecklist() {
+      document.querySelectorAll(".checklist-input").forEach((cb) => {
+        cb.checked = false;
+      });
+      updateChecklistStatus();
+    }
+
+    function updateChecklistStatus() {
+      const inputs = Array.from(document.querySelectorAll(".checklist-input"));
+      const checkedCount = inputs.filter((cb) => cb.checked).length;
+      const statusEl = document.getElementById("checklistStatus");
+      statusEl.textContent = `已勾選 ${checkedCount} / 3 項`;
+      if (checkedCount === 3) {
+        statusEl.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-500 text-white";
+      } else {
+        statusEl.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 text-slate-600";
+      }
+    }
+
+    // 綁定上方槽位的拖放與退回事件
+    categories.forEach((cat) => {
+      const slotEl = document.getElementById(`slot-${cat}`);
+
+      slotEl.addEventListener("click", () => {
+        removeItemFromSlot(cat);
+      });
+
+      slotEl.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (!draggedItem || draggedItem.category === cat) {
+          slotEl.classList.add("drag-over");
+        }
+      });
+
+      slotEl.addEventListener("dragleave", () => {
+        slotEl.classList.remove("drag-over");
+      });
+
+      slotEl.addEventListener("drop", (e) => {
+        e.preventDefault();
+        slotEl.classList.remove("drag-over");
+        let payload = draggedItem;
+        if (!payload) {
+          try {
+            payload = JSON.parse(e.dataTransfer.getData("text/plain"));
+          } catch (err) {
+            return;
+          }
+        }
+        if (!payload) return;
+
+        if (payload.category !== cat) {
+          showToast("類別不對喔！請放到相同顏色的槽位裡～");
+          return;
+        }
+        placeItemInSlot(payload.category, payload.itemId);
+      });
+    });
+
+    // 完成造句／展示成果
+    document.getElementById("finishBtn").addEventListener("click", () => {
+      const missing = categories.filter((c) => !currentSlots[c]);
+      if (missing.length > 0) {
+        showToast("還有槽位沒填滿喔！請先拼滿 1～4 的詞卡～");
+        return;
+      }
+
+      renderShowcaseCard();
+      const showcase = document.getElementById("showcaseSection");
+      showcase.classList.remove("hidden");
+      showcase.scrollIntoView({ behavior: "smooth", block: "center" });
+      launchConfetti();
+      showToast("展示卡準備好了！快大聲唸出來或截圖分享吧！");
+    });
+
+    // 再拼一句（自動將已完成的句子存入清單並清空槽位）
+    function handleBuildAnother() {
+      const didSave = saveCurrentSentenceIfComplete();
+      currentSlots = { who: null, noun: null, adj: null, event: null };
+      document.getElementById("showcaseSection").classList.add("hidden");
+      resetChecklist();
+      renderAll();
+      showToast(didSave ? "已收入「我的展示句」清單！快來拼下一句～" : "已清空槽位，請開始拼新句子吧！");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.getElementById("anotherBtn").addEventListener("click", handleBuildAnother);
+    document.getElementById("saveAndAnotherBtn").addEventListener("click", handleBuildAnother);
+
+    // 洗牌
+    document.getElementById("shuffleBtn").addEventListener("click", () => {
+      categories.forEach((cat) => {
+        poolData[cat] = shuffleArray(poolData[cat]);
+      });
+      renderPools();
+      showToast("已重新打亂 1～4 欄的詞卡順序！");
+    });
+
+    // 切換台羅拼音／華語提示
+    document.getElementById("toggleHintBtn").addEventListener("click", () => {
+      showHints = !showHints;
+      document.getElementById("toggleHintIcon").textContent = showHints ? "👁️" : "🙈";
+      document.getElementById("toggleHintText").textContent = `台羅拼音／華語提示：${showHints ? "開" : "關"}`;
+      renderAll();
+    });
+
+    // 清空展示句清單
+    document.getElementById("clearSavedBtn").addEventListener("click", () => {
+      savedSentences = [];
+      renderSavedList();
+      showToast("已清空展示句清單");
+    });
+
+    // 監聽學生資訊輸入
+    ["studentClass", "studentSeat", "studentName"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateStudentInfoBadge);
+    });
+
+    // 監聽檢核表勾選
+    document.querySelectorAll(".checklist-input").forEach((cb) => {
+      cb.addEventListener("change", updateChecklistStatus);
+    });
+
+    // 初始化
+    initPools();
+    renderAll();
+  </script>
+</body>
+</html>
